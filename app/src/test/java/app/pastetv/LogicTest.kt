@@ -38,6 +38,11 @@ class TextLogicTest {
         assertEquals("😁", e.insert)
     }
 
+    @Test fun `apps without a text box get only what keys can type`() {
+        val ascii = { c: Char -> c.code < 128 }
+        assertEquals("song 2", TextLogic.typeable("song नमस्ते😀2", ascii))
+    }
+
     @Test fun `a link replaces only a bare prefix`() {
         assertTrue(TextLogic.shouldReplace("http://", "https://a.com"))
         assertTrue(TextLogic.shouldReplace(" HTTPS://www. ", "https://a.com"))

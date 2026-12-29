@@ -10,6 +10,8 @@ PasteTV is a keyboard for Android TV and Google TV. It shows the links and text 
 
 - **Paste:** paste a link on your phone or PC. It appears at the top of the TV keyboard, already selected.
 - **Type:** write on your phone and the text appears on the TV as you type, in any language your phone supports.
+- **Works in apps like YouTube:** they have their own on-screen keyboard, but what you type on your phone still appears live in their search.
+- **Remote:** arrows, OK, Back, Home, play and volume on your phone.
 - **Send to phone:** send the text in a TV text box to your phone and copy it there.
 - **Open on TV:** open a link on the TV without pasting it.
 - **Remote-friendly keys:** letters, symbols, and `https://`, `www.` and `.com` keys.
@@ -17,7 +19,7 @@ PasteTV is a keyboard for Android TV and Google TV. It shows the links and text 
 
 There is nothing to install on your phone or PC, and it works on iPhone and Android. There is no account, tracking or advertising.
 
-![The PasteTV page on a phone](docs/phone.png)
+<img src="docs/phone.png" width="260" alt="The Paste tab on a phone"> <img src="docs/remote.png" width="260" alt="The Remote tab on a phone">
 
 ## Install
 
@@ -50,7 +52,8 @@ Your old keyboard stays installed. **Switch keyboard** on the PasteTV keyboard t
 
 ## Limits
 
-- Some apps draw their own on-screen keyboard, often for search. PasteTV cannot appear there.
+- Some apps, such as YouTube, draw their own on-screen keyboard. The PasteTV keyboard cannot appear there, but **Type** on your phone works once the app's search is open. These apps take only English letters, numbers and common symbols. For YouTube in other languages, use **Search YouTube for this**.
+- The remote cannot turn the TV on or off.
 - "Open on TV" needs an app on the TV that can open the link, such as a browser.
 - Without the [website](#optional-website), your browser remembers the TV by its address. If your router gives the TV a new address, scan the code again, or reserve an address for the TV in the router.
 - Safari can clear saved websites that you have not opened for a while. Add the page to your home screen to avoid this.
@@ -66,7 +69,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Optional website
 
-The TV app works on its own. The website in [`site`](site) adds a fixed address that remembers your TVs, so you open it, tap your TV and paste.
+The TV app works on its own. The website in [`site`](site) adds a fixed address that remembers your TVs, so you open it, tap your TV and paste. In Chrome on Android you can install it like an app.
 
 - What you paste never passes through the website. It only opens the TV's own page on your home network.
 - The TV sends the website its current home address and a one-way id made from its code. The code itself is not sent. An entry is deleted after 60 days without an update.

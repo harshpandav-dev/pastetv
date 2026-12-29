@@ -2,6 +2,7 @@ package app.pastetv
 
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -47,12 +48,13 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        if (attribute.inputType == InputType.TYPE_NULL) {
-            hub.field = null
-        } else if (!restarting || hub.field == null) {
+        if (!restarting || hub.field == null) {
             live = ""
             hub.field = ++lastField
         }
+        // Apps such as YouTube draw their own keyboard and have no text box, but still take key presses.
+        hub.keysOnly = attribute.inputType == InputType.TYPE_NULL
+        hub.app = attribute.packageName.orEmpty()
     }
 
     override fun onFinishInput() {
@@ -144,8 +146,9 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
     override fun moveCursor(keyCode: Int) = sendDownUpKeyEvents(keyCode)
 
     override fun clear() {
+        // Without a text box, only what was typed from here can be deleted: more would act as Back in some apps.
+        if (hub.keysOnly) typeKeys("") else currentInputConnection?.let(::empty)
         live = ""
-        currentInputConnection?.let(::empty)
     }
 
     override fun enter() {
@@ -168,6 +171,10 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
     fun liveType(field: Long, text: String): Boolean {
         val ic = currentInputConnection
         if (ic == null || field != hub.field) return false
+        if (hub.keysOnly) {
+            typeKeys(text)
+            return true
+        }
         val before = if (live.isEmpty()) "" else ic.getTextBeforeCursor(live.length, 0)
         val edit = TextLogic.liveEdit(live, text, before)
         ic.beginBatchEdit()
@@ -181,6 +188,33 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
     fun remoteAction(action: String): Boolean {
         if (hub.field == null || currentInputConnection == null) return false
         if (action == "enter") enter() else clear()
+        return true
+    }
+
+    /** Turns what was typed so far into [text] with key presses only. */
+    private fun typeKeys(text: String) {
+        val ic = currentInputConnection ?: return
+        val map = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
+        val next = TextLogic.typeable(text) { map.getEvents(charArrayOf(it)) != null }
+        val edit = TextLogic.liveEdit(live, next, null)
+        repeat(edit.deleteBefore) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+        for (event in map.getEvents(edit.insert.toCharArray()).orEmpty()) ic.sendKeyEvent(event)
+        live = next
+    }
+
+    fun remoteKey(key: String): Boolean {
+        val code = REMOTE[key] ?: return false
+        val v = view
+        if (v != null && isInputViewShown) {
+            when (key) {
+                "ok" -> v.press()
+                "back" -> requestHideSelf(0)
+                else -> v.move(code)
+            }
+            return true
+        }
+        if (currentInputConnection == null) return false
+        sendDownUpKeyEvents(code)
         return true
     }
 
@@ -205,6 +239,11 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
 
     private companion object {
         const val LONG = 100_000
+        val REMOTE = mapOf(
+            "up" to KeyEvent.KEYCODE_DPAD_UP, "down" to KeyEvent.KEYCODE_DPAD_DOWN,
+            "left" to KeyEvent.KEYCODE_DPAD_LEFT, "right" to KeyEvent.KEYCODE_DPAD_RIGHT,
+            "ok" to KeyEvent.KEYCODE_DPAD_CENTER, "back" to KeyEvent.KEYCODE_BACK,
+        )
         val PASSWORDS = setOf(
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,

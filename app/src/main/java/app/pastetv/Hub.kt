@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -14,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.view.KeyEvent
 import java.io.IOException
 import java.net.Inet4Address
 import java.util.concurrent.CopyOnWriteArraySet
@@ -71,6 +74,12 @@ class Hub(private val context: Context) : Tv {
     @Volatile
     override var field: Long? = null
 
+    @Volatile
+    override var keysOnly = false
+
+    @Volatile
+    override var app = ""
+
     init {
         try {
             server.start(8765..8775)
@@ -123,14 +132,32 @@ class Hub(private val context: Context) : Tv {
 
     override fun action(action: String) = onMain { keyboard?.remoteAction(action) } ?: false
 
+    override fun press(key: String) = onMain {
+        val audio = context.getSystemService(AudioManager::class.java)
+        fun volume(direction: Int) = audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+        when (key) {
+            "volume_up" -> volume(AudioManager.ADJUST_RAISE)
+            "volume_down" -> volume(AudioManager.ADJUST_LOWER)
+            "mute" -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
+            "play" -> for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                audio.dispatchMediaKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+            }
+            "home" -> context.startActivity(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            else -> return@onMain keyboard?.remoteKey(key) ?: false
+        }
+        true
+    }
+
     override fun openLink(url: String): String? = onMain {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             .addCategory(Intent.CATEGORY_BROWSABLE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val target = intent.resolveActivity(context.packageManager)
+        val target = appFor(intent)
+        target?.let(intent::setPackage)
         when {
-            // Google TV ships placeholder apps that only say "not supported".
-            target == null || "frameworkpackagestubs" in target.packageName -> "no_app"
+            target == null -> "no_app"
             // Android silently ignores background launches without this permission.
             Build.VERSION.SDK_INT >= 29 && !setupVisible && !Settings.canDrawOverlays(context) -> "needs_permission"
             else -> try {
@@ -144,10 +171,29 @@ class Hub(private val context: Context) : Tv {
         }
     }
 
+    /** The app that should open a link, or null when there is none. */
+    private fun appFor(link: Intent): String? {
+        val pm = context.packageManager
+        // Google TV ships placeholder apps that only say "not supported".
+        fun real(name: String?) = name?.takeUnless { it == "android" || "frameworkpackagestubs" in it }
+        val host = link.data?.host.orEmpty().lowercase()
+        val able = pm.queryIntentActivities(link, PackageManager.MATCH_ALL).mapNotNull { real(it.activityInfo.packageName) }
+        // Stay in the app on screen if it can open the link, for example in another YouTube player.
+        able.firstOrNull { it == app }?.let { return it }
+        if (host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com")) {
+            able.firstOrNull { it == YOUTUBE }?.let { return it }
+        }
+        return real(link.resolveActivity(pm)?.packageName) ?: able.firstOrNull()
+    }
+
     /** Runs [block] on the main thread and waits, because text boxes may only be touched there. */
     private fun <T> onMain(block: () -> T): T {
         val task = FutureTask(block)
         main.post(task)
         return task.get(4, TimeUnit.SECONDS)
+    }
+
+    private companion object {
+        const val YOUTUBE = "com.google.android.youtube.tv"
     }
 }

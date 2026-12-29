@@ -6,6 +6,7 @@ const ERRORS = {
   locked: 'Too many wrong codes. Try again in 10 minutes.',
   wrong_code: 'That code is not right. Open PasteTV on the TV to see the code, it may have changed.',
   field_closed: 'Open a text box on the TV first.',
+  no_remote: 'The TV did not take that key. Is PasteTV the chosen keyboard on the TV?',
   not_a_link: 'Only links that start with http:// or https:// can be opened.',
   no_app: 'The TV has no app that can open this link.',
   needs_permission: 'Allow "Open on TV" in the PasteTV app on the TV first.',
@@ -97,7 +98,10 @@ function show(state) {
   if (liveField !== null && field !== liveField) { liveField = null; $('live').value = ''; }
   else if (liveField === null && field !== null && $('live').value && !$('type').hidden) sendLive();
   $('live-hint').textContent = !state.keyboard ? 'Choose PasteTV as the keyboard on the TV to use this.'
-    : field === null ? 'Open a text box on the TV to start.' : 'Writing on the TV.';
+    : field === null ? 'Open a text box on the TV to start.'
+    : state.keysOnly ? "Open the app's search on the TV, then type here. Apps like this take English letters and numbers."
+    : 'Writing on the TV.';
+  $('youtube').hidden = !/youtube|smarttube/.test(state.app);
 
   const received = JSON.stringify(state.fromTv);
   if (received !== shownFromTv) {
@@ -255,6 +259,13 @@ async function liveAction(action) {
   try { await api('action', { action }); $('live').value = ''; say(''); } catch (error) { fail(error); }
 }
 
+// Opening the results directly works in every language, also where the app takes only English letters.
+$('youtube').addEventListener('click', async () => {
+  const words = $('live').value.trim();
+  if (!words) { $('live').focus(); return; }
+  await open('https://www.youtube.com/results?search_query=' + encodeURIComponent(words));
+});
+
 $('live').addEventListener('input', sendLive);
 $('live').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); liveAction('enter'); }
@@ -262,7 +273,36 @@ $('live').addEventListener('keydown', (e) => {
 $('live-enter').addEventListener('click', () => liveAction('enter'));
 $('live-clear').addEventListener('click', () => liveAction('clear'));
 
-const TABS = ['paste', 'type', 'received'];
+// Remote tab: a key repeats while it is held, but only the arrows and volume.
+
+const REPEATS = /^(up|down|left|right|volume_up|volume_down)$/;
+let held = 0;
+
+async function press(key) {
+  try { await api('key', { key }); } catch (error) { fail(error); return false; }
+  return true;
+}
+
+for (const b of document.querySelectorAll('[data-key]')) {
+  const key = b.dataset.key;
+  const release = () => { held++; };
+  b.addEventListener('pointerdown', async (e) => {
+    if (e.button) return;
+    b.setPointerCapture(e.pointerId);
+    navigator.vibrate?.(8);
+    const mine = ++held;
+    const started = Date.now();
+    if (!await press(key) || !REPEATS.test(key)) return;
+    await new Promise((r) => setTimeout(r, Math.max(0, 400 - (Date.now() - started))));
+    while (held === mine && await press(key)) await new Promise((r) => setTimeout(r, 90));
+  });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(end, release);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Keyboard and screen reader users send a click without a pointer.
+  b.addEventListener('click', (e) => { if (e.detail === 0) press(key); });
+}
+
+const TABS = ['paste', 'type', 'remote', 'received'];
 for (const name of TABS) {
   $('tab-' + name).addEventListener('click', () => {
     for (const other of TABS) {

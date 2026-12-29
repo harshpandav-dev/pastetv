@@ -8,8 +8,14 @@ import org.json.JSONObject
 interface Tv {
     val name: String
 
-    /** Id of the open text box, or null when there is none. */
+    /** Id of the open text box or app that can take text, or null when there is none. */
     val field: Long?
+
+    /** True when the app on screen has no text box, so it gets text as single key presses. */
+    val keysOnly: Boolean
+
+    /** Package name of the app on screen. */
+    val app: String
     val keyboardChosen: Boolean
 
     fun changed()
@@ -17,6 +23,9 @@ interface Tv {
     /** Returns false when [field] is no longer the open text box. */
     fun type(field: Long, text: String): Boolean
     fun action(action: String): Boolean
+
+    /** Presses a remote control key. Returns false when the TV cannot take it. */
+    fun press(key: String): Boolean
 
     /** Returns null on success, or an error code for the page. */
     fun openLink(url: String): String?
@@ -85,6 +94,12 @@ class Api(
                 if (!tv.action(action)) return error(409, "field_closed")
                 return ok(JSONObject())
             }
+            "POST /api/key" -> {
+                val key = JSONObject(r.body).getString("key")
+                if (key !in KEYS) return error(400, "bad_request")
+                if (!tv.press(key)) return error(409, "no_remote")
+                return ok(JSONObject())
+            }
             "POST /api/open" -> {
                 val url = JSONObject(r.body).getString("url").trim()
                 if (!TextLogic.isWebLink(url)) return error(400, "not_a_link")
@@ -108,7 +123,7 @@ class Api(
         val received = JSONArray()
         fromTv.all().forEach { received.put(JSONObject().put("id", it.id).put("text", it.text)) }
         return JSONObject().put("fromTv", received).put("name", tv.name).put("field", tv.field ?: JSONObject.NULL)
-            .put("keyboard", tv.keyboardChosen).put("clips", list)
+            .put("keysOnly", tv.keysOnly).put("app", tv.app).put("keyboard", tv.keyboardChosen).put("clips", list)
     }
 
     private fun page(r: Request): Response {
@@ -124,6 +139,7 @@ class Api(
 
     companion object {
         val ACTIONS = setOf("enter", "clear")
+        val KEYS = setOf("up", "down", "left", "right", "ok", "back", "home", "volume_up", "volume_down", "mute", "play")
         private val PAGES = mapOf(
             "/" to ("index.html" to "text/html"),
             "/app.css" to ("app.css" to "text/css"),

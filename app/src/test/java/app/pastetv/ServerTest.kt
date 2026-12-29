@@ -15,6 +15,10 @@ class ServerTest {
         override val name = "Test TV"
         override var field: Long? = 7
         override val keyboardChosen = true
+        override val keysOnly = false
+        override val app = "test"
+        var pressed = ""
+        override fun press(key: String): Boolean { pressed = key; return key != "back" }
         var typed = ""
         var opened = ""
         override fun changed() {}
@@ -52,7 +56,7 @@ class ServerTest {
     }
 
     @Test fun `every private route needs a token`() {
-        for (route in listOf("GET /api/state", "POST /api/clips", "POST /api/clips/top", "POST /api/clips/delete", "POST /api/type", "POST /api/action", "POST /api/open", "POST /api/from-tv/delete")) {
+        for (route in listOf("GET /api/state", "POST /api/clips", "POST /api/clips/top", "POST /api/clips/delete", "POST /api/type", "POST /api/action", "POST /api/open", "POST /api/key", "POST /api/from-tv/delete")) {
             val (method, path) = route.split(' ')
             assertEquals(route, 401, call(method, path, "{}", auth = null).first)
             assertEquals(route, 401, call(method, path, "{}", auth = "bad").first)
@@ -84,6 +88,14 @@ class ServerTest {
         assertTrue(call("GET", "/api/state").second.contains("from the couch"))
         assertEquals(200, call("POST", "/api/from-tv/delete", """{"id":$id}""").first)
         assertFalse(call("GET", "/api/state").second.contains("from the couch"))
+    }
+
+    @Test fun `only known remote keys are pressed`() {
+        assertEquals(200, call("POST", "/api/key", """{"key":"up"}""").first)
+        assertEquals("up", tv.pressed)
+        assertEquals(400, call("POST", "/api/key", """{"key":"power"}""").first)
+        assertEquals("up", tv.pressed)
+        assertEquals(409, call("POST", "/api/key", """{"key":"back"}""").first)
     }
 
     @Test fun `only web links are opened`() {

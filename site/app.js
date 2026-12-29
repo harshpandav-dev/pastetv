@@ -36,6 +36,7 @@ function start() {
   const say = (text) => { $('message').textContent = text; };
 
   let editing = null;
+  let installer = null; // Chrome's install offer; Safari has none, so it gets the home screen tip
 
   function element(tag, className, ...children) {
     const e = document.createElement(tag);
@@ -84,7 +85,7 @@ function start() {
     $('add').hidden = !none;
     $('lead').hidden = !none;
     $('show-add').hidden = false;
-    $('tip').hidden = none || matchMedia('(display-mode: standalone)').matches;
+    $('tip').hidden = none || Boolean(installer) || matchMedia('(display-mode: standalone)').matches;
     $('tvs').replaceChildren(...tvs.flatMap(card));
   }
 
@@ -118,6 +119,20 @@ function start() {
     }
     location.href = `${tv.address}/#${tv.code}`;
   }
+
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installer = e;
+    $('install').hidden = false;
+    show();
+  });
+  addEventListener('appinstalled', () => { installer = null; $('install').hidden = true; });
+  $('install').addEventListener('click', async () => {
+    const offer = installer;
+    installer = null;
+    $('install').hidden = true;
+    await offer?.prompt();
+  });
 
   $('add').addEventListener('submit', (e) => {
     e.preventDefault();

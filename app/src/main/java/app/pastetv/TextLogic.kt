@@ -20,6 +20,9 @@ object TextLogic {
         return Edit(if (untouched) old.length - same else 0, new.substring(same))
     }
 
+    /** The part of [text] that an app without a text box can take, as far as [canType] knows. */
+    fun typeable(text: String, canType: (Char) -> Boolean): String = text.filter { !it.isSurrogate() && canType(it) }
+
     /** Boxes often start with "http://". Pasting a full link there must replace it, not follow it. */
     fun shouldReplace(existing: CharSequence?, pasted: String): Boolean {
         val box = existing?.toString()?.trim()?.lowercase() ?: return false
