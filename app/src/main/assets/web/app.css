@@ -26,6 +26,7 @@ h1 { font-size: 21px; line-height: 1.2; letter-spacing: -.3px; overflow-wrap: an
 h2 { font-size: 20px; letter-spacing: -.3px; }
 .icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .hint { color: var(--muted); }
+.card h2 + .hint { margin-top: 6px; }
 .small { font-size: 15px; margin: 10px 4px 0; }
 
 .bar { display: flex; align-items: center; gap: 12px; max-width: 600px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 16px 12px; }
@@ -78,6 +79,10 @@ form .main { width: 100%; margin-top: 20px; min-height: 52px; }
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { margin-bottom: 10px; padding: 16px 16px 12px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
 .list p { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; -webkit-user-select: text; user-select: text; }
+/* A text with only a delete button fits on one line. */
+.list li:has(.actions > :only-child) { display: flex; align-items: center; gap: 8px; padding-block: 8px; }
+.list li:has(.actions > :only-child) p { flex: 1; min-width: 0; }
+.list li .actions:has(> :only-child) { margin: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .actions button, .actions .button { min-height: 44px; padding: 0 16px; font-size: 15px; }
 .actions .tint { background: var(--tint); color: var(--link); }
