@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 env:
-  CERTIFICATE: 
+  CERTIFICATE: e23d4e4b1a2db1764b232e16d769354e804012a4fd7364ec5937eaf760ad6f44
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -20,6 +20,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           test "$(git diff --name-only HEAD^ HEAD)" = PasteTV.apk
+          test ${#CERTIFICATE} = 64
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs PasteTV.apk | grep -q "SHA-256 digest: $CERTIFICATE"
           "$tools/aapt2" dump badging PasteTV.apk | grep -q "name='app.pastetv' .*versionName='${TAG#v}'"
