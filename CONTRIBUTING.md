@@ -36,6 +36,7 @@ TV text is in `app/src/main/res/values/strings.xml`. Copy it to `values-<languag
 ## Releases
 
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` and update `CHANGELOG.md`.
-2. Push a tag such as `v0.1.0`. GitHub Actions builds the signed APK and creates a draft release.
+2. Commit, then run `./release.sh`. It tests, builds and signs the APK on your computer and creates a tag that contains it.
+3. Push the tag, for example `git push origin v0.2.0`. GitHub Actions checks the APK's version and signature and publishes the release.
 
-The release workflow needs these repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. To use a website, also set the repository variable `PASTETV_SITE` to its address. For a local signed build, put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` in `keystore.properties`, which git ignores.
+The signing key stays on your computer. Put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` in `keystore.properties`, which git ignores. In a fork, also set `CERTIFICATE` in `.github/workflows/release.yml` to the SHA-256 digest of your own certificate. `PASTETV_SITE` chooses another website, and an empty value builds without one.

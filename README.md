@@ -25,7 +25,7 @@ There is nothing to install on your phone or PC, and it works on iPhone and Andr
 
 You need a TV with Android 8 or newer.
 
-1. Download the APK from this repository's Releases page, or [build it](#build).
+1. Download `PasteTV.apk` from the [latest release](https://github.com/harshpandav-dev/pastetv/releases/latest), or [build it](#build).
 2. Install it with a file manager on the TV, or with ADB:
    ```sh
    adb connect <TV address>
@@ -69,7 +69,9 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Optional website
 
-The TV app works on its own. The website in [`site`](site) adds a fixed address that remembers your TVs, so you open it, tap your TV and paste. In Chrome on Android you can install it like an app.
+The TV app works on its own. The website in [`site`](site), at [pastetv.vercel.app](https://pastetv.vercel.app), adds a fixed address that remembers your TVs, so you open it, tap your TV and paste. In Chrome on Android you can install it like an app.
+
+The APK on the Releases page uses this website. An APK you build yourself uses no website unless you set one.
 
 - What you paste never passes through the website. It only opens the TV's own page on your home network.
 - The TV sends the website its current home address and a one-way id made from its code. The code itself is not sent. An entry is deleted after 60 days without an update.

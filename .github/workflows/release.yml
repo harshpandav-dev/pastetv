@@ -1,41 +1,33 @@
+# release.sh builds and signs PasteTV.apk on the maintainer's computer, so the signing key is never on GitHub.
+# This workflow checks that file and publishes it.
 name: Release
 on:
   push:
     tags: ['v*']
 permissions:
   contents: write
+env:
+  CERTIFICATE: 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: 17
-      - name: Prepare signing
+          fetch-depth: 2
+      - name: Check the APK
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          TAG: ${{ github.ref_name }}
         run: |
-          test -n "$KEYSTORE_BASE64" || { echo "Signing secrets are missing. See CONTRIBUTING.md."; exit 1; }
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          {
-            echo "storeFile=$RUNNER_TEMP/release.jks"
-            echo "storePassword=$KEYSTORE_PASSWORD"
-            echo "keyAlias=$KEY_ALIAS"
-            echo "keyPassword=$KEY_PASSWORD"
-          } > keystore.properties
-      - run: ./gradlew testDebugUnitTest assembleRelease "-Ppastetv.site=$PASTETV_SITE"
-        env:
-          PASTETV_SITE: ${{ vars.PASTETV_SITE }}
-      - name: Create draft release
+          test "$(git diff --name-only HEAD^ HEAD)" = PasteTV.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs PasteTV.apk | grep -q "SHA-256 digest: $CERTIFICATE"
+          "$tools/aapt2" dump badging PasteTV.apk | grep -q "name='app.pastetv' .*versionName='${TAG#v}'"
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          mv app/build/outputs/apk/release/app-release.apk PasteTV.apk
           sha256sum PasteTV.apk > PasteTV.apk.sha256
-          gh release create "$TAG" PasteTV.apk PasteTV.apk.sha256 --draft --generate-notes --title "PasteTV $TAG"
+          awk -v v="## ${TAG#v}" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" PasteTV.apk PasteTV.apk.sha256 --title "PasteTV ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
