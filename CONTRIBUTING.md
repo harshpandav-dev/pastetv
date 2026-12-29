@@ -40,3 +40,5 @@ TV text is in `app/src/main/res/values/strings.xml`. Copy it to `values-<languag
 3. Push the tag, for example `git push origin v0.2.0`. GitHub Actions checks the APK's version and signature and publishes the release.
 
 The signing key stays on your computer. Put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` in `keystore.properties`, which git ignores. In a fork, also set `CERTIFICATE` in `.github/workflows/release.yml` to the SHA-256 digest of your own certificate. `PASTETV_SITE` chooses another website, and an empty value builds without one.
+
+Vercel deploys `site` to pastetv.vercel.app on every push to `main`.
