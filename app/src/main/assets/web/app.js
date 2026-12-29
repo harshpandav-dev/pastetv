@@ -1,9 +1,10 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+const LINK = /^https?:\/\/\S+$/i;
 const ERRORS = {
-  pairing_closed: 'Open PasteTV on the TV first, then enter the code.',
-  wrong_code: 'That code is not right. Check the TV, the code may have changed.',
+  locked: 'Too many wrong codes. Try again in 10 minutes.',
+  wrong_code: 'That code is not right. Open PasteTV on the TV to see the code, it may have changed.',
   field_closed: 'Open a text box on the TV first.',
   not_a_link: 'Only links that start with http:// or https:// can be opened.',
   no_app: 'The TV has no app that can open this link.',
@@ -15,6 +16,9 @@ let token = load('token');
 let field = null;      // text box now open on the TV
 let liveField = null;  // text box that the Type tab is writing to
 let shownClips = '';
+let shownFromTv = '';
+let lastFromTv = 0;
+let newest = 0;
 let messageTimer;
 
 function load(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -45,7 +49,7 @@ function say(text, good) {
   clearTimeout(messageTimer);
   $('message').textContent = text;
   $('message').className = good ? 'good' : '';
-  if (good) messageTimer = setTimeout(() => { $('message').textContent = ''; }, 2500);
+  messageTimer = setTimeout(() => { $('message').textContent = ''; }, good ? 2500 : 6000);
 }
 
 function fail(error) {
@@ -55,16 +59,17 @@ function fail(error) {
 
 function online(yes) {
   $('status').textContent = yes ? 'Connected' : 'Not connected';
-  $('status').className = yes ? 'on' : '';
+  $('status').className = yes ? 'status on' : 'status';
 }
 
 // Pairing
 
 function showPairing() {
   $('app').hidden = true;
+  $('tabs').hidden = true;
   $('pair').hidden = false;
   $('status').textContent = 'Not paired';
-  $('status').className = '';
+  $('status').className = 'status';
 }
 
 async function pair(code) {
@@ -74,7 +79,7 @@ async function pair(code) {
     save('token', token);
     $('pair').hidden = true;
     say('');
-    refresh();
+    await refresh();
   } catch (error) { fail(error); }
 }
 
@@ -86,12 +91,37 @@ function show(state) {
   online(true);
   $('tv').textContent = state.name;
   $('app').hidden = false;
+  $('tabs').hidden = false;
   field = state.field;
   // Another text box was opened: what is written here belongs to the old one.
   if (liveField !== null && field !== liveField) { liveField = null; $('live').value = ''; }
   else if (liveField === null && field !== null && $('live').value && !$('type').hidden) sendLive();
   $('live-hint').textContent = !state.keyboard ? 'Choose PasteTV as the keyboard on the TV to use this.'
     : field === null ? 'Open a text box on the TV to start.' : 'Writing on the TV.';
+
+  const received = JSON.stringify(state.fromTv);
+  if (received !== shownFromTv) {
+    const latest = state.fromTv[0]?.id ?? 0;
+    if (shownFromTv && latest > lastFromTv && $('received').hidden) say('New text from your TV', true);
+    lastFromTv = Math.max(lastFromTv, latest);
+    shownFromTv = received;
+    $('none-tv').hidden = state.fromTv.length > 0;
+    $('received-clear').hidden = state.fromTv.length === 0;
+    $('count').hidden = state.fromTv.length === 0;
+    $('count').textContent = state.fromTv.length;
+    $('from-tv').replaceChildren(...state.fromTv.map((clip) => {
+      const item = document.createElement('li');
+      const text = document.createElement('p');
+      text.textContent = clip.text;
+      const row = document.createElement('div');
+    row.className = 'actions';
+      row.append(button('Copy', () => copy(clip.text), 'tint'));
+      if (LINK.test(clip.text.trim())) row.append(link(clip.text.trim()));
+      row.append(trash(() => change('from-tv/delete', { id: clip.id })));
+      item.append(text, row);
+      return item;
+    }));
+  }
 
   const key = JSON.stringify(state.clips);
   if (key === shownClips) return;
@@ -103,19 +133,59 @@ function show(state) {
     const text = document.createElement('p');
     text.textContent = clip.private ? 'Private text' : clip.text;
     const row = document.createElement('div');
-    if (/^https?:\/\/\S+$/i.test(clip.text.trim())) row.append(button('Open on TV', () => open(clip.text)));
-    if (i > 0) row.append(button('Move to top', () => change('clips/top', { id: clip.id })));
-    row.append(button('Delete', () => change('clips/delete', { id: clip.id })));
+    row.className = 'actions';
+    if (LINK.test(clip.text.trim())) row.append(button('Open on TV', () => open(clip.text), 'tint'));
+    if (i > 0) row.append(button('Send again', () => change('clips/top', { id: clip.id }, 'Sent. Press OK on the TV to paste.')));
+    row.append(trash(() => change('clips/delete', { id: clip.id })));
     item.append(text, row);
+    if (clip.id > newest && newest) item.className = 'new';
     return item;
   }));
+  newest = Math.max(1, newest, ...state.clips.map((c) => c.id));
 }
 
-function button(label, click) {
+function trash(click) {
+  const b = button('', click, 'round');
+  b.setAttribute('aria-label', 'Delete');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'icon');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '#i-trash');
+  svg.append(use);
+  b.append(svg);
+  return b;
+}
+
+function button(label, click, style = '') {
   const b = document.createElement('button');
   b.textContent = label;
+  b.className = style;
   b.addEventListener('click', click);
   return b;
+}
+
+function link(url) {
+  const a = document.createElement('a');
+  a.textContent = 'Open here';
+  a.className = 'button';
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return a;
+}
+
+// The clipboard API needs HTTPS, which a home address cannot have, so use the older way.
+function copy(text) {
+  const box = document.createElement('textarea');
+  box.value = text;
+  box.readOnly = true;
+  box.className = 'offscreen';
+  document.body.append(box);
+  box.focus();
+  box.setSelectionRange(0, text.length);
+  const done = document.execCommand('copy');
+  box.remove();
+  say(done ? 'Copied' : 'Could not copy. Press and hold the text instead.', done);
 }
 
 async function refresh() {
@@ -153,6 +223,8 @@ document.addEventListener('paste', (e) => {
   $('auto').checked ? send() : $('text').focus();
 });
 $('clear-all').addEventListener('click', () => change('clips/delete', { all: true }));
+$('private').addEventListener('change', () => { $('private-note').hidden = !$('private').checked; });
+$('received-clear').addEventListener('click', () => change('from-tv/delete', { all: true }));
 $('auto').checked = load('auto') !== 'off';
 $('auto').addEventListener('change', () => save('auto', $('auto').checked ? 'on' : 'off'));
 
@@ -190,20 +262,29 @@ $('live').addEventListener('keydown', (e) => {
 $('live-enter').addEventListener('click', () => liveAction('enter'));
 $('live-clear').addEventListener('click', () => liveAction('clear'));
 
-for (const name of ['paste', 'type']) {
+const TABS = ['paste', 'type', 'received'];
+for (const name of TABS) {
   $('tab-' + name).addEventListener('click', () => {
-    for (const other of ['paste', 'type']) {
+    for (const other of TABS) {
       $(other).hidden = other !== name;
       $('tab-' + other).setAttribute('aria-selected', String(other === name));
     }
-    $(name === 'paste' ? 'text' : 'live').focus();
+    scrollTo(0, 0);
+    if (name === 'type') $('live').focus();
   });
 }
 
-// Start. The QR code carries the pairing code after "#", which browsers never send over the network.
+// Start. The website and the QR code pass the code after "#", which browsers never send over the network.
 
-const scanned = /^#(\d{6})$/.exec(location.hash);
+const scanned = /^#([A-Za-z0-9]{8})$/.exec(location.hash);
 if (location.hash) history.replaceState(null, '', '/');
-if (token) refresh(); else { showPairing(); if (scanned) pair(scanned[1]); }
+
+async function start() {
+  if (token) await refresh(); else showPairing();
+  // Also after a wrong or old token: refresh() has cleared it.
+  if (!token && scanned) await pair(scanned[1]);
+}
+
+start();
 setInterval(() => { if (!document.hidden) refresh(); }, 1500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

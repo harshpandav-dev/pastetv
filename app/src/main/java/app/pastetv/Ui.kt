@@ -13,7 +13,7 @@ fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 fun Context.button(label: CharSequence, size: Float, fill: Int = R.color.key) = TextView(this).apply {
     val active = arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf(android.R.attr.state_focused))
     fun shape(color: Int) = GradientDrawable().apply {
-        cornerRadius = dp(7).toFloat()
+        cornerRadius = dp(10).toFloat()
         setColor(getColor(color))
     }
     text = label

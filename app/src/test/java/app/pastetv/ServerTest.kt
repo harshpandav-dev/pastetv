@@ -22,10 +22,11 @@ class ServerTest {
         override fun action(action: String): Boolean = if (action == "enter") true else error("boom")
         override fun openLink(url: String): String? { opened = url; return null }
     }
+    private val fromTv = Clips(MemoryStore())
     private val pairing = Pairing(MemoryStore())
-    private val server = HttpServer(Api(tv, Clips(MemoryStore()), pairing) { it.toByteArray() }::handle)
+    private val server = HttpServer(Api(tv, Clips(MemoryStore()), fromTv, pairing) { it.toByteArray() }::handle)
     private val port = server.start(listOf(0))
-    private val token = pairing.pair(pairing.open(), "Phone")!!
+    private val token = pairing.pair(pairing.code, "Phone")!!
 
     @After fun stop() = server.stop()
 
@@ -51,7 +52,7 @@ class ServerTest {
     }
 
     @Test fun `every private route needs a token`() {
-        for (route in listOf("GET /api/state", "POST /api/clips", "POST /api/clips/top", "POST /api/clips/delete", "POST /api/type", "POST /api/action", "POST /api/open")) {
+        for (route in listOf("GET /api/state", "POST /api/clips", "POST /api/clips/top", "POST /api/clips/delete", "POST /api/type", "POST /api/action", "POST /api/open", "POST /api/from-tv/delete")) {
             val (method, path) = route.split(' ')
             assertEquals(route, 401, call(method, path, "{}", auth = null).first)
             assertEquals(route, 401, call(method, path, "{}", auth = "bad").first)
@@ -76,6 +77,13 @@ class ServerTest {
         assertEquals("hi", tv.typed)
         assertEquals(409, call("POST", "/api/type", """{"field":6,"text":"no"}""").first)
         assertEquals("hi", tv.typed)
+    }
+
+    @Test fun `text from the TV reaches the phone and can be deleted`() {
+        val id = fromTv.add("from the couch", false, "TV").id
+        assertTrue(call("GET", "/api/state").second.contains("from the couch"))
+        assertEquals(200, call("POST", "/api/from-tv/delete", """{"id":$id}""").first)
+        assertFalse(call("GET", "/api/state").second.contains("from the couch"))
     }
 
     @Test fun `only web links are opened`() {

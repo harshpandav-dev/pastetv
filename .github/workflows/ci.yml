@@ -20,3 +20,14 @@ jobs:
         with:
           name: PasteTV-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+  site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test

@@ -2,6 +2,7 @@ package app.pastetv
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
@@ -22,6 +23,7 @@ class KeyboardView(context: Context, private val actions: Actions) : LinearLayou
         fun backspace()
         fun moveCursor(keyCode: Int)
         fun clear()
+        fun sendToPhone()
         fun enter()
         fun switchKeyboard()
     }
@@ -35,6 +37,8 @@ class KeyboardView(context: Context, private val actions: Actions) : LinearLayou
     private var shift = false
     private var symbols = false
 
+    private var usualHint = ""
+    private val restoreHint = Runnable { hint.text = usualHint }
     private val hint = context.label("", 12f, R.color.muted)
     private val clipList = column()
     private val shiftKey: TextView
@@ -51,8 +55,11 @@ class KeyboardView(context: Context, private val actions: Actions) : LinearLayou
         val left = column()
         left.addView(hint)
         left.addView(clipList, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        val phoneRow = row()
+        addKey(phoneRow, context.getString(R.string.kb_phone), 1f) { actions.sendToPhone() }
+        addKey(phoneRow, context.getString(R.string.kb_switch), 1f) { actions.switchKeyboard() }
+        left.addView(phoneRow)
         val leftRow = row()
-        addKey(leftRow, context.getString(R.string.kb_switch), 1.6f) { actions.switchKeyboard() }
         addKey(leftRow, context.getString(R.string.kb_clear), 1f) { actions.clear() }
         enterKey = addKey(leftRow, context.getString(R.string.kb_enter), 1f, fill = R.color.accent) { actions.enter() }
         left.addView(leftRow)
@@ -97,7 +104,8 @@ class KeyboardView(context: Context, private val actions: Actions) : LinearLayou
         val old = clipKeys.indexOf(selected)
         clipKeys.clear()
         clipList.removeAllViews()
-        hint.text = if (clips.isEmpty()) "" else context.getString(R.string.kb_paste_hint)
+        usualHint = if (clips.isEmpty()) "" else context.getString(R.string.kb_paste_hint)
+        hint.text = usualHint
         for (clip in clips) {
             val text = if (clip.private) context.getString(R.string.kb_private) else clip.text.trim().replace('\n', ' ')
             val view = context.button(text, 14f).apply {
@@ -110,13 +118,28 @@ class KeyboardView(context: Context, private val actions: Actions) : LinearLayou
             val key = Key(view, false) { actions.paste(clip) }
             view.setOnClickListener { key.press() }
             clipKeys += key
-            clipList.addView(view, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(6) })
+            clipList.addView(view, LayoutParams(LayoutParams.MATCH_PARENT, dp(34)).apply { topMargin = dp(5) })
         }
         if (clips.isEmpty()) {
             val text = if (address == null) context.getString(R.string.kb_no_network) else context.getString(R.string.kb_empty, address)
-            clipList.addView(context.label(text, 15f))
+            val notice = context.label(text, 15f).apply {
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                setLineSpacing(dp(3).toFloat(), 1f)
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(context.getColor(R.color.notice))
+                }
+            }
+            clipList.addView(notice, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(5) })
         }
         if (old >= 0) select(clipKeys.getOrNull(old) ?: first()) else if (selected == null) selectFirst()
+    }
+
+    /** Shows a short message above the received texts. */
+    fun say(message: String) {
+        hint.text = message
+        hint.removeCallbacks(restoreHint)
+        hint.postDelayed(restoreHint, 4_000)
     }
 
     fun selectFirst() = select(first())

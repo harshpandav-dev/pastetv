@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
@@ -45,7 +47,15 @@ class Hub(private val context: Context) : Tv {
 
     val clips = Clips(store)
     val pairing = Pairing(store)
-    private val api = Api(this, clips, pairing) { file ->
+
+    /** Texts sent from the TV to the phone. Kept in memory only. */
+    val fromTv = Clips(object : Store {
+        override fun get(key: String): String? = null
+        override fun put(key: String, value: String?) = Unit
+    })
+    val site: String = BuildConfig.SITE.trimEnd('/')
+    private val directory = Directory(site, store).also { d -> d.latest = { "${pairing.code} ${address()}" } }
+    private val api = Api(this, clips, fromTv, pairing) { file ->
         try {
             context.assets.open("web/$file").use { it.readBytes() }
         } catch (e: IOException) {
@@ -67,6 +77,11 @@ class Hub(private val context: Context) : Tv {
         } catch (e: IOException) {
             Log.e("PasteTV", "Server did not start", e)
         }
+        context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = publish()
+            },
+        )
     }
 
     override val name: String
@@ -90,6 +105,12 @@ class Hub(private val context: Context) : Tv {
         }
         return null
     }
+
+    /** Tells the website where this TV is, if a website is set up. */
+    fun publish(force: Boolean = false) = directory.update(pairing.code, address(), force)
+
+    /** The address to show to people: the website when there is one, else this TV. */
+    fun shownAddress(): String? = address()?.let { site.ifEmpty { it } }
 
     fun listen(l: () -> Unit) = listeners.add(l)
     fun unlisten(l: () -> Unit) = listeners.remove(l)

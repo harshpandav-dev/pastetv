@@ -26,6 +26,7 @@ interface Tv {
 class Api(
     private val tv: Tv,
     private val clips: Clips,
+    private val fromTv: Clips,
     private val pairing: Pairing,
     private val asset: (String) -> ByteArray?,
 ) {
@@ -43,11 +44,11 @@ class Api(
     private fun api(r: Request): Response {
         val route = "${r.method} ${r.path}"
         if (route == "GET /api/info") {
-            return ok(JSONObject().put("name", tv.name).put("pairing", pairing.code != null))
+            return ok(JSONObject().put("name", tv.name))
         }
         if (route == "POST /api/pair") {
             val body = JSONObject(r.body)
-            if (pairing.code == null) return error(403, "pairing_closed")
+            if (pairing.locked) return error(403, "locked")
             val token = pairing.pair(body.getString("code"), body.optString("name"))
             tv.changed()
             return if (token == null) error(403, "wrong_code") else ok(JSONObject().put("token", token))
@@ -68,6 +69,10 @@ class Api(
             "POST /api/clips/delete" -> {
                 val body = JSONObject(r.body)
                 if (body.optBoolean("all")) clips.clear() else clips.remove(body.getLong("id"))
+            }
+            "POST /api/from-tv/delete" -> {
+                val body = JSONObject(r.body)
+                if (body.optBoolean("all")) fromTv.clear() else fromTv.remove(body.getLong("id"))
             }
             "POST /api/type" -> {
                 val body = JSONObject(r.body)
@@ -100,7 +105,9 @@ class Api(
                     .put("private", it.private).put("from", it.from).put("at", it.at),
             )
         }
-        return JSONObject().put("name", tv.name).put("field", tv.field ?: JSONObject.NULL)
+        val received = JSONArray()
+        fromTv.all().forEach { received.put(JSONObject().put("id", it.id).put("text", it.text)) }
+        return JSONObject().put("fromTv", received).put("name", tv.name).put("field", tv.field ?: JSONObject.NULL)
             .put("keyboard", tv.keyboardChosen).put("clips", list)
     }
 

@@ -2,50 +2,68 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111215" media="(prefers-color-scheme: dark)">
 <title>PasteTV</title>
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<main>
-  <header>
-    <h1 id="tv">PasteTV</h1>
-    <p id="status" role="status">Connecting</p>
-  </header>
+<svg hidden><symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8 20.5h8"/></symbol><symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 4.5V3.5h6v1M12 9.5v6M9.3 13l2.7 2.7 2.7-2.7"/></symbol><symbol id="i-type" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h0M10 10h0M14 10h0M17.5 10h0M8 14h8"/></symbol><symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13.5l2.2-7.7A2 2 0 0 1 8.1 4.5h7.8a2 2 0 0 1 1.9 1.3L20 13.5v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.5h4.5l1.5 2.5h4l1.5-2.5H20"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol></svg>
+<header class="bar">
+  <span class="badge-icon"><svg class="icon" aria-hidden="true"><use href="#i-tv"/></svg></span>
+  <div><h1 id="tv">PasteTV</h1><p id="status" class="status" role="status">Connecting</p></div>
+</header>
 
-  <form id="pair" hidden>
+<main>
+  <form id="pair" class="card" hidden>
+    <h2>Connect to this TV</h2>
+    <p class="hint">Open PasteTV on the TV to see its code. It stays the same until you change it there.</p>
     <label for="code">Code shown on the TV</label>
-    <input id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000">
+    <input id="code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX">
     <button class="main">Pair</button>
-    <p class="hint">Open PasteTV on the TV to see the code. You only do this once per device.</p>
   </form>
 
   <div id="app" hidden>
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tab-paste" aria-controls="paste" aria-selected="true">Paste</button>
-      <button role="tab" id="tab-type" aria-controls="type" aria-selected="false">Type</button>
-    </div>
-
     <section id="paste" role="tabpanel" aria-labelledby="tab-paste">
-      <textarea id="text" rows="4" aria-label="Text to send" placeholder="Paste a link or any text" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
-      <button class="main" id="send">Send to TV</button>
-      <label class="check"><input type="checkbox" id="auto" checked> Send as soon as I paste</label>
-      <label class="check"><input type="checkbox" id="private"> Private: hide on the TV and don't keep it</label>
+      <div class="card compose">
+        <textarea id="text" rows="4" aria-label="Text to send" placeholder="Paste a link or any text" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+        <div class="compose-row">
+          <label class="chip"><input type="checkbox" id="private"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Private</label>
+          <button class="main" id="send">Send to TV</button>
+        </div>
+      </div>
+      <p class="hint small" id="private-note" hidden>Hidden on the TV, not saved, and gone after one paste or 10 minutes.</p>
+      <label class="setting"><span>Send as soon as I paste</span><input type="checkbox" class="switch" id="auto" checked></label>
       <div class="head"><h2>Sent</h2><button id="clear-all" class="link">Clear all</button></div>
-      <ul id="clips"></ul>
-      <p id="none" class="hint">Nothing sent yet.</p>
+      <ul id="clips" class="list"></ul>
+      <p id="none" class="empty">Links and text you send appear here.</p>
     </section>
 
     <section id="type" role="tabpanel" aria-labelledby="tab-type" hidden>
-      <textarea id="live" rows="4" aria-label="Type on the TV" placeholder="Type here, it appears on the TV" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
-      <div class="row"><button id="live-clear">Clear</button><button class="main" id="live-enter">Enter</button></div>
-      <p id="live-hint" class="hint"></p>
+      <p id="live-hint" class="note"></p>
+      <div class="card compose">
+        <textarea id="live" rows="5" aria-label="Type on the TV" placeholder="Type here, it appears on the TV" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+        <div class="compose-row"><button id="live-clear">Clear</button><button class="main" id="live-enter">Enter</button></div>
+      </div>
+    </section>
+
+    <section id="received" role="tabpanel" aria-labelledby="tab-received" hidden>
+      <div class="head first"><h2>From your TV</h2><button id="received-clear" class="link">Clear all</button></div>
+      <ul id="from-tv" class="list"></ul>
+      <p id="none-tv" class="empty">On the TV keyboard, choose "Send to phone". The text appears here.</p>
     </section>
   </div>
-  <p id="message" role="alert"></p>
 </main>
+
+<nav id="tabs" role="tablist" aria-label="PasteTV" hidden>
+  <button role="tab" id="tab-paste" aria-controls="paste" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-paste"/></svg><span>Paste</span></button>
+  <button role="tab" id="tab-type" aria-controls="type" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-type"/></svg><span>Type</span></button>
+  <button role="tab" id="tab-received" aria-controls="received" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span>From TV</span><b id="count" hidden></b></button>
+</nav>
+<p id="message" role="alert"></p>
 <script src="app.js"></script>
 </body>
 </html>

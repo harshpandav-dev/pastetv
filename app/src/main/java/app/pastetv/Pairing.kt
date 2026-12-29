@@ -5,20 +5,25 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-/** Pairing codes and device tokens. A code only works while the setup screen is open on the TV. */
-class Pairing(private val store: Store, private val random: SecureRandom = SecureRandom()) {
+/** The TV's code and the devices that used it. The code stays the same until it is changed on the TV. */
+class Pairing(
+    private val store: Store,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val random = SecureRandom()
     private class Device(val hash: String, val name: String)
 
     private val devices = ArrayList<Device>()
     private var failures = 0
+    private var lockedUntil = 0L
 
     @get:Synchronized
-    var code: String? = null
+    var code: String = store.get(CODE)?.takeIf { it.length == LENGTH } ?: newCode()
         private set
 
     init {
         runCatching {
-            val saved = JSONArray(store.get(KEY) ?: "[]")
+            val saved = JSONArray(store.get(DEVICES) ?: "[]")
             for (i in 0 until saved.length()) {
                 val o = saved.getJSONObject(i)
                 devices += Device(o.getString("hash"), o.getString("name"))
@@ -26,33 +31,25 @@ class Pairing(private val store: Store, private val random: SecureRandom = Secur
         }
     }
 
-    @Synchronized
-    fun open(): String {
-        failures = 0
-        return newCode()
-    }
+    @get:Synchronized
+    val locked: Boolean get() = now() < lockedUntil
 
-    @Synchronized
-    fun close() {
-        code = null
-    }
-
-    /** Returns a token for the device, or null when the code is wrong or pairing is closed. */
+    /** Returns a token for the device, or null when the code is wrong or pairing is locked. */
     @Synchronized
     fun pair(tried: String, name: String): String? {
-        val current = code ?: return null
-        if (!same(tried.filter(Char::isDigit), current)) {
-            failures++
-            // Change the code often, and stop completely when someone keeps guessing.
-            if (failures >= MAX_FAILURES) code = null
-            else if (failures % 5 == 0) newCode()
+        if (locked) return null
+        if (!same(clean(tried), code)) {
+            if (++failures >= MAX_FAILURES) {
+                failures = 0
+                lockedUntil = now() + LOCK_MS
+            }
             return null
         }
+        failures = 0
         val token = ByteArray(32).also(random::nextBytes).hex()
         devices += Device(hash(token), name.trim().take(40).ifEmpty { "Device" })
         while (devices.size > MAX_DEVICES) devices.removeAt(0)
         save()
-        newCode()
         return token
     }
 
@@ -67,27 +64,40 @@ class Pairing(private val store: Store, private val random: SecureRandom = Secur
     @Synchronized
     fun deviceCount() = devices.size
 
+    /** Makes a new code and disconnects every device that used the old one. */
     @Synchronized
-    fun forgetAll() {
+    fun changeCode() {
+        code = newCode()
+        failures = 0
+        lockedUntil = 0
         devices.clear()
         save()
     }
 
-    private fun newCode(): String = "%06d".format(java.util.Locale.ROOT, random.nextInt(1_000_000)).also { code = it }
+    private fun newCode() = String(CharArray(LENGTH) { ALPHABET[random.nextInt(ALPHABET.length)] }).also { store.put(CODE, it) }
 
     private fun save() {
         val out = JSONArray()
         devices.forEach { out.put(JSONObject().put("hash", it.hash).put("name", it.name)) }
-        store.put(KEY, out.toString())
+        store.put(DEVICES, out.toString())
     }
 
     private fun hash(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).hex()
     private fun same(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
-    private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 
     companion object {
-        private const val KEY = "devices"
+        private const val CODE = "code"
+        private const val DEVICES = "devices"
+
+        /** No 0, O, 1, I or L, which look alike on a TV. */
+        const val ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+        const val LENGTH = 8
         const val MAX_DEVICES = 20
-        const val MAX_FAILURES = 20
+        const val MAX_FAILURES = 10
+        const val LOCK_MS = 10 * 60 * 1000L
+
+        fun clean(code: String) = code.uppercase(java.util.Locale.ROOT).filter { it in 'A'..'Z' || it in '0'..'9' }
     }
 }
+
+fun ByteArray.hex() = joinToString("") { "%02x".format(it) }

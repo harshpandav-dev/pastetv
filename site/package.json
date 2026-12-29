@@ -1,0 +1,10 @@
+{
+  "name": "pastetv-site",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node dev.mjs",
+    "test": "node --test test.mjs"
+  }
+}

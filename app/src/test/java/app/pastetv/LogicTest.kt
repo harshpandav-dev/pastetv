@@ -89,32 +89,56 @@ class ClipsTest {
 }
 
 class PairingTest {
+    private var time = 0L
     private val store = MemoryStore()
-    private val pairing = Pairing(store)
+    private fun load() = Pairing(store) { time }
+    private val pairing = load()
 
-    @Test fun `closed until the setup screen opens`() {
-        assertNull(pairing.pair("000000", "x"))
-        val code = pairing.open()
-        pairing.close()
-        assertNull(pairing.pair(code, "x"))
+    @Test fun `code stays the same after a restart`() {
+        assertEquals(Pairing.LENGTH, pairing.code.length)
+        assertTrue(pairing.code.all { it in Pairing.ALPHABET })
+        assertEquals(pairing.code, load().code)
+    }
+
+    @Test fun `code works again and again, however it is written`() {
+        val c = pairing.code
+        val written = " ${c.take(4).lowercase()}-${c.drop(4)} "
+        assertNotNull(pairing.pair(written, "x"))
+        assertNotNull(pairing.pair(c, "x"))
     }
 
     @Test fun `token works after a restart and is not stored in plain text`() {
-        val token = pairing.pair(pairing.open().chunked(3).joinToString(" "), "Phone")
-        assertNotNull(token)
-        assertFalse(store.map.values.any { it!!.contains(token!!) })
-        assertEquals("Phone", Pairing(store).deviceFor(token))
+        val token = pairing.pair(pairing.code, "Phone")!!
+        assertFalse(store.map.values.any { it!!.contains(token) })
+        assertEquals("Phone", load().deviceFor(token))
         assertNull(pairing.deviceFor("wrong"))
         assertNull(pairing.deviceFor(null))
-        pairing.forgetAll()
-        assertNull(pairing.deviceFor(token))
     }
 
-    @Test fun `guessing changes the code and then locks pairing`() {
-        val first = pairing.open()
-        repeat(5) { assertNull(pairing.pair("x", "x")) }
-        assertNotEquals(first, pairing.code)
-        repeat(Pairing.MAX_FAILURES) { pairing.pair("x", "x") }
-        assertNull(pairing.code)
+    @Test fun `changing the code disconnects everyone`() {
+        val old = pairing.code
+        val token = pairing.pair(old, "x")
+        pairing.changeCode()
+        assertNotEquals(old, pairing.code)
+        assertNull(pairing.deviceFor(token))
+        assertNull(pairing.pair(old, "x"))
+        assertEquals(pairing.code, load().code)
+    }
+
+    @Test fun `guessing locks pairing for a while but not paired devices`() {
+        val token = pairing.pair(pairing.code, "x")
+        repeat(Pairing.MAX_FAILURES) { assertNull(pairing.pair("x", "x")) }
+        assertTrue(pairing.locked)
+        assertNull(pairing.pair(pairing.code, "x"))
+        assertNotNull(pairing.deviceFor(token))
+        time += Pairing.LOCK_MS
+        assertNotNull(pairing.pair(pairing.code, "x"))
+    }
+}
+
+class DirectoryTest {
+    /** The same value is checked in site/test.mjs, so the TV and the website always agree. */
+    @Test fun `id matches the website`() {
+        assertEquals("b4b10c8ed060d242704e3ca609f4493a0f59634538701d1d5b6ef3ba19b8dd1b", Directory.idFor("K7MP4XQ9"))
     }
 }

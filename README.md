@@ -10,11 +10,14 @@ PasteTV is a keyboard for Android TV and Google TV. It shows the links and text 
 
 - **Paste:** paste a link on your phone or PC. It appears at the top of the TV keyboard, already selected.
 - **Type:** write on your phone and the text appears on the TV as you type, in any language your phone supports.
+- **Send to phone:** send the text in a TV text box to your phone and copy it there.
 - **Open on TV:** open a link on the TV without pasting it.
 - **Remote-friendly keys:** letters, symbols, and `https://`, `www.` and `.com` keys.
 - **Private text:** passwords are hidden on the TV, never saved, and removed after you paste them or after 10 minutes.
 
-There is nothing to install on your phone or PC. There is no account, cloud service, tracking or advertising.
+There is nothing to install on your phone or PC, and it works on iPhone and Android. There is no account, tracking or advertising.
+
+![The PasteTV page on a phone](docs/phone.png)
 
 ## Install
 
@@ -28,6 +31,8 @@ You need a TV with Android 8 or newer.
    ```
 3. Open PasteTV on the TV and follow the steps on the screen.
 4. Scan the QR code, or open the address in a browser and enter the code.
+
+The code stays the same until you choose **Change code** on the TV, which also disconnects every phone and PC.
 
 ![The setup screen with steps, a QR code and a pairing code](docs/setup.png)
 
@@ -47,16 +52,33 @@ Your old keyboard stays installed. **Switch keyboard** on the PasteTV keyboard t
 
 - Some apps draw their own on-screen keyboard, often for search. PasteTV cannot appear there.
 - "Open on TV" needs an app on the TV that can open the link, such as a browser.
-- Your browser remembers the pairing for one address. If your router gives the TV a new address, pair again, or reserve an address for the TV in the router.
+- Without the [website](#optional-website), your browser remembers the TV by its address. If your router gives the TV a new address, scan the code again, or reserve an address for the TV in the router.
+- Safari can clear saved websites that you have not opened for a while. Add the page to your home screen to avoid this.
 - PasteTV has to be the chosen keyboard to receive text while its own screen is closed.
 
 ## Security
 
-- Only paired devices can send text or read the history. A pairing code works only while the setup screen is open, and repeated wrong codes lock pairing.
+- Only paired devices can send text or read the history. Ten wrong codes lock pairing for 10 minutes. If somebody has seen your code, change it on the TV.
 - The server accepts connections only from private network addresses.
 - The connection is plain HTTP, because browsers don't accept certificates for home addresses. Somebody who can watch your Wi-Fi traffic could read what you send. Don't send passwords on a network you don't trust.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Optional website
+
+The TV app works on its own. The website in [`site`](site) adds a fixed address that remembers your TVs, so you open it, tap your TV and paste.
+
+- What you paste never passes through the website. It only opens the TV's own page on your home network.
+- The TV sends the website its current home address and a one-way id made from its code. The code itself is not sent. An entry is deleted after 60 days without an update.
+- Your browser keeps your list of TVs and their codes.
+
+To run your own on Vercel:
+
+1. Import this repository and set the root directory to `site`.
+2. Add an Upstash Redis database from the Vercel Marketplace. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+3. Build the TV app with your address: `./gradlew assembleRelease -Ppastetv.site=https://your-site.example`
+
+To try it on your computer, run `npm run dev` in `site` (Node.js 20 or newer).
 
 ## Build
 
@@ -65,6 +87,7 @@ You need JDK 17 and the Android SDK (platform 35).
 ```sh
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew testDebugUnitTest lintDebug
+cd site && npm test
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is organised.

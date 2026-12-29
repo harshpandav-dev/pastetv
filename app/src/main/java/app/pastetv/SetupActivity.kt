@@ -21,7 +21,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 
-/** First-run steps and pairing. New devices can only pair while this screen is open. */
+/** First-run steps, and the code that connects a phone or PC. */
 class SetupActivity : Activity() {
     private lateinit var enable: TextView
     private lateinit var choose: TextView
@@ -32,6 +32,10 @@ class SetupActivity : Activity() {
     private lateinit var code: TextView
     private lateinit var devices: TextView
     private lateinit var qr: ImageView
+    private lateinit var change: TextView
+    private lateinit var local: TextView
+    private var sure = false
+    private val forget = Runnable { sure = false; show() }
     private var qrText: String? = null
     private val update: () -> Unit = { show() }
     private val tick = object : Runnable {
@@ -54,11 +58,19 @@ class SetupActivity : Activity() {
         }
         devices = label("", 14f, R.color.muted)
         left.addView(devices, space(20))
-        step(left, 8) {
-            hub.pairing.forgetAll()
-            Toast.makeText(this, R.string.setup_forgotten, Toast.LENGTH_SHORT).show()
+        change = step(left, 8) {
+            // Ask once more, because every phone has to pair again afterwards.
+            if (!sure) {
+                sure = true
+                qr.postDelayed(forget, 5_000)
+            } else {
+                qr.removeCallbacks(forget)
+                sure = false
+                hub.pairing.changeCode()
+                hub.publish()
+            }
             show()
-        }.text = getString(R.string.setup_forget)
+        }
 
         val right = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -73,8 +85,10 @@ class SetupActivity : Activity() {
         right.addView(address, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         codeLabel = label(getString(R.string.setup_code), 14f, R.color.muted)
         right.addView(codeLabel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
-        code = label("", 44f).apply { letterSpacing = 0.12f }
+        code = label("", 38f).apply { letterSpacing = 0.08f }
         right.addView(code, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        local = label("", 13f, R.color.muted)
+        right.addView(local, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
 
         setContentView(
             LinearLayout(this).apply {
@@ -90,14 +104,13 @@ class SetupActivity : Activity() {
     override fun onStart() {
         super.onStart()
         hub.setupVisible = true
-        hub.pairing.open()
+        hub.publish(force = true)
         hub.listen(update)
         tick.run()
     }
 
     override fun onStop() {
         hub.setupVisible = false
-        hub.pairing.close()
         hub.unlisten(update)
         qr.removeCallbacks(tick)
         super.onStop()
@@ -112,16 +125,20 @@ class SetupActivity : Activity() {
         val n = hub.pairing.deviceCount()
         devices.text = if (n == 0) getString(R.string.setup_devices_none) else resources.getQuantityString(R.plurals.setup_devices, n, n)
 
+        change.text = getString(if (sure) R.string.setup_change_sure else R.string.setup_change)
+
         val url = hub.address()
-        // Too many wrong codes close pairing; leaving and reopening this screen starts it again.
         val now = hub.pairing.code
-        val ready = if (url != null && now != null) View.VISIBLE else View.INVISIBLE
-        listOf(qr, address, codeLabel, code).forEach { it.visibility = ready }
-        visit.text = getString(if (url == null) R.string.setup_no_network else if (now == null) R.string.setup_locked else R.string.setup_visit)
-        if (url == null || now == null) return
-        address.text = url.removePrefix("http://")
-        code.text = getString(R.string.setup_code_format, now.take(3), now.drop(3))
-        val link = "$url/#$now"
+        val ready = if (url != null) View.VISIBLE else View.INVISIBLE
+        listOf(qr, address, codeLabel, code, local).forEach { it.visibility = ready }
+        visit.text = getString(if (url == null) R.string.setup_no_network else R.string.setup_visit)
+        if (url == null) return
+        val here = url.removePrefix("http://")
+        address.text = if (hub.site.isEmpty()) here else hub.site.substringAfter("://")
+        local.text = if (hub.site.isEmpty()) "" else getString(R.string.setup_offline, here)
+        code.text = getString(R.string.setup_code_format, now.take(4), now.drop(4))
+        // The part after "#" stays in the phone's browser and is never sent to the website.
+        val link = if (hub.site.isEmpty()) "$url/#$now" else "${hub.site}/#$now/${Uri.encode(hub.name)}"
         if (link != qrText) {
             qr.setImageBitmap(qrCode(link))
             qrText = link

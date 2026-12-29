@@ -8,6 +8,10 @@
     <string name="kb_no_network">Connect the TV to your home network to receive text.</string>
     <string name="kb_private">Private text</string>
     <string name="kb_clear">Clear</string>
+    <string name="kb_phone">Send to phone</string>
+    <string name="kb_phone_sent">Sent. Copy it on your phone.</string>
+    <string name="kb_phone_empty">There is no text to send.</string>
+    <string name="kb_phone_password">Passwords are not sent to the phone.</string>
     <string name="kb_switch">Switch keyboard</string>
     <string name="kb_enter">Enter</string>
     <string name="kb_go">Go</string>
@@ -29,13 +33,13 @@
     <string name="setup_needed">Not done yet</string>
     <string name="setup_visit">On your phone or PC, on the same Wi-Fi, open</string>
     <string name="setup_code">Then enter this code</string>
-    <string name="setup_code_format" translatable="false">%1$s %2$s</string>
+    <string name="setup_code_format" translatable="false">%1$s-%2$s</string>
     <string name="setup_step_format" translatable="false">%1$s\n%2$s</string>
-    <string name="setup_locked">Too many wrong codes. Leave this screen and open it again.</string>
     <string name="setup_no_network">No home network found. Connect the TV to Wi-Fi or Ethernet.</string>
     <string name="setup_devices_none">No devices paired</string>
-    <string name="setup_forget">Remove all paired devices</string>
-    <string name="setup_forgotten">All devices removed</string>
+    <string name="setup_change">Change code and disconnect all devices</string>
+    <string name="setup_change_sure">Press OK again to change the code</string>
+    <string name="setup_offline">No internet? Open %1$s</string>
     <string name="setup_no_screen">This TV has no settings screen for that. See the ADB steps in the README.</string>
     <string name="setup_qr">QR code that opens PasteTV on your phone</string>
     <plurals name="setup_devices">

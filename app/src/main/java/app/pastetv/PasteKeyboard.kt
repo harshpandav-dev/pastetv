@@ -63,6 +63,7 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        hub.publish()
         view?.setEnterLabel(enterLabel(info))
         if (!restarting) {
             topClip = 0
@@ -74,7 +75,7 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
     private fun showClips() {
         val v = view ?: return
         val clips = hub.clips.all()
-        v.setClips(clips.take(KeyboardView.CLIPS), hub.address())
+        v.setClips(clips.take(KeyboardView.CLIPS), hub.shownAddress())
         val top = clips.firstOrNull()?.id ?: 0
         // A text that has just arrived is selected, so one press of OK pastes it.
         if (top != topClip) v.selectFirst()
@@ -121,6 +122,23 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
     override fun backspace() {
         val ic = currentInputConnection ?: return
         if (ic.getSelectedText(0).isNullOrEmpty()) ic.deleteSurroundingTextInCodePoints(1, 0) else ic.commitText("", 1)
+    }
+
+    override fun sendToPhone() {
+        val ic = currentInputConnection ?: return
+        val type = currentInputEditorInfo?.inputType ?: 0
+        val variation = type and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION)
+        val text = ic.getSelectedText(0)?.takeIf { it.isNotEmpty() }
+            ?: ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = LONG }, 0)?.text
+        val message = when {
+            variation in PASSWORDS -> R.string.kb_phone_password
+            text.isNullOrBlank() -> R.string.kb_phone_empty
+            else -> {
+                hub.fromTv.add(text.toString(), false, "TV")
+                R.string.kb_phone_sent
+            }
+        }
+        view?.say(getString(message))
     }
 
     override fun moveCursor(keyCode: Int) = sendDownUpKeyEvents(keyCode)
@@ -187,5 +205,10 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
 
     private companion object {
         const val LONG = 100_000
+        val PASSWORDS = setOf(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD,
+        )
     }
 }
