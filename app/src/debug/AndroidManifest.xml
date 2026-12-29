@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: text boxes for trying the keyboard. Handles https links so "Open on TV" can be tested. -->
+        <activity
+            android:name=".TryActivity"
+            android:exported="true"
+            android:label="PasteTV test boxes"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="pastetv.test" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

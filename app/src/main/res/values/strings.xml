@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">PasteTV</string>
+    <string name="keyboard_name" translatable="false">PasteTV</string>
+
+    <string name="kb_paste_hint">Press OK to paste</string>
+    <string name="kb_empty">Open this address on your phone or PC and paste there:\n%1$s</string>
+    <string name="kb_no_network">Connect the TV to your home network to receive text.</string>
+    <string name="kb_private">Private text</string>
+    <string name="kb_clear">Clear</string>
+    <string name="kb_switch">Switch keyboard</string>
+    <string name="kb_enter">Enter</string>
+    <string name="kb_go">Go</string>
+    <string name="kb_search">Search</string>
+    <string name="kb_send">Send</string>
+    <string name="kb_next">Next</string>
+    <string name="kb_done">Done</string>
+    <string name="kb_space">Space</string>
+    <string name="kb_shift">Shift</string>
+    <string name="kb_backspace">Delete</string>
+    <string name="kb_left">Move left</string>
+    <string name="kb_right">Move right</string>
+
+    <string name="setup_title">Paste on your phone. Press OK on your TV.</string>
+    <string name="setup_enable">1. Turn on the PasteTV keyboard</string>
+    <string name="setup_select">2. Choose PasteTV as the keyboard</string>
+    <string name="setup_overlay">Optional: allow \"Open on TV\"</string>
+    <string name="setup_done">Done</string>
+    <string name="setup_needed">Not done yet</string>
+    <string name="setup_visit">On your phone or PC, on the same Wi-Fi, open</string>
+    <string name="setup_code">Then enter this code</string>
+    <string name="setup_code_format" translatable="false">%1$s %2$s</string>
+    <string name="setup_step_format" translatable="false">%1$s\n%2$s</string>
+    <string name="setup_locked">Too many wrong codes. Leave this screen and open it again.</string>
+    <string name="setup_no_network">No home network found. Connect the TV to Wi-Fi or Ethernet.</string>
+    <string name="setup_devices_none">No devices paired</string>
+    <string name="setup_forget">Remove all paired devices</string>
+    <string name="setup_forgotten">All devices removed</string>
+    <string name="setup_no_screen">This TV has no settings screen for that. See the ADB steps in the README.</string>
+    <string name="setup_qr">QR code that opens PasteTV on your phone</string>
+    <plurals name="setup_devices">
+        <item quantity="one">%1$d device paired</item>
+        <item quantity="other">%1$d devices paired</item>
+    </plurals>
+</resources>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>PasteTV</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="tv">PasteTV</h1>
+    <p id="status" role="status">Connecting</p>
+  </header>
+
+  <form id="pair" hidden>
+    <label for="code">Code shown on the TV</label>
+    <input id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000">
+    <button class="main">Pair</button>
+    <p class="hint">Open PasteTV on the TV to see the code. You only do this once per device.</p>
+  </form>
+
+  <div id="app" hidden>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-paste" aria-controls="paste" aria-selected="true">Paste</button>
+      <button role="tab" id="tab-type" aria-controls="type" aria-selected="false">Type</button>
+    </div>
+
+    <section id="paste" role="tabpanel" aria-labelledby="tab-paste">
+      <textarea id="text" rows="4" aria-label="Text to send" placeholder="Paste a link or any text" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+      <button class="main" id="send">Send to TV</button>
+      <label class="check"><input type="checkbox" id="auto" checked> Send as soon as I paste</label>
+      <label class="check"><input type="checkbox" id="private"> Private: hide on the TV and don't keep it</label>
+      <div class="head"><h2>Sent</h2><button id="clear-all" class="link">Clear all</button></div>
+      <ul id="clips"></ul>
+      <p id="none" class="hint">Nothing sent yet.</p>
+    </section>
+
+    <section id="type" role="tabpanel" aria-labelledby="tab-type" hidden>
+      <textarea id="live" rows="4" aria-label="Type on the TV" placeholder="Type here, it appears on the TV" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+      <div class="row"><button id="live-clear">Clear</button><button class="main" id="live-enter">Enter</button></div>
+      <p id="live-hint" class="hint"></p>
+    </section>
+  </div>
+  <p id="message" role="alert"></p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
