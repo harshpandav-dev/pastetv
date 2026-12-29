@@ -17,6 +17,13 @@ class ServerTest {
         override val keyboardChosen = true
         override val keysOnly = false
         override val app = "test"
+        override val text = "in the box"
+        override val site = "https://site.example"
+        var launched = ""
+        override fun replace(field: Long, text: String) = type(field, "all:$text")
+        override fun apps() = listOf(TvApp("com.video", "Video"))
+        override fun picture(app: String) = if (app == "com.video") byteArrayOf(-1, 0, 7) else null
+        override fun openApp(app: String): String? = if (app == "com.video") null.also { launched = app } else "no_app"
         var pressed = ""
         override fun press(key: String): Boolean { pressed = key; return key != "back" }
         var typed = ""
@@ -56,7 +63,7 @@ class ServerTest {
     }
 
     @Test fun `every private route needs a token`() {
-        for (route in listOf("GET /api/state", "POST /api/clips", "POST /api/clips/top", "POST /api/clips/delete", "POST /api/type", "POST /api/action", "POST /api/open", "POST /api/key", "POST /api/from-tv/delete")) {
+        for (route in listOf("GET /api/state", "POST /api/clips", "POST /api/clips/top", "POST /api/clips/delete", "POST /api/type", "POST /api/action", "POST /api/open", "POST /api/key", "POST /api/from-tv/delete", "GET /api/apps", "GET /api/apps/picture/com.video", "POST /api/apps/open")) {
             val (method, path) = route.split(' ')
             assertEquals(route, 401, call(method, path, "{}", auth = null).first)
             assertEquals(route, 401, call(method, path, "{}", auth = "bad").first)
@@ -81,6 +88,22 @@ class ServerTest {
         assertEquals("hi", tv.typed)
         assertEquals(409, call("POST", "/api/type", """{"field":6,"text":"no"}""").first)
         assertEquals("hi", tv.typed)
+    }
+
+    @Test fun `the phone sees the text in the box and can replace all of it`() {
+        assertEquals("in the box", JSONObject(call("GET", "/api/state").second).getString("text"))
+        assertEquals(200, call("POST", "/api/type", """{"field":7,"text":"new","replace":true}""").first)
+        assertEquals("all:new", tv.typed)
+    }
+
+    @Test fun `apps are listed with a picture and only those can be opened`() {
+        val apps = JSONObject(call("GET", "/api/apps").second).getJSONArray("apps")
+        assertEquals("Video", apps.getJSONObject(0).getString("name"))
+        assertTrue(raw("GET /api/apps/picture/com.video HTTP/1.1\r\nHost: 127.0.0.1\r\nX-PasteTV: 1\r\nAuthorization: Bearer $token\r\n\r\n").contains("Content-Type: image/webp\r\nContent-Length: 3"))
+        assertEquals(404, call("GET", "/api/apps/picture/com.other").first)
+        assertEquals(200, call("POST", "/api/apps/open", """{"id":"com.video"}""").first)
+        assertEquals("com.video", tv.launched)
+        assertEquals(409, call("POST", "/api/apps/open", """{"id":"com.other"}""").first)
     }
 
     @Test fun `text from the TV reaches the phone and can be deleted`() {

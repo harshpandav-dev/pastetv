@@ -1,6 +1,7 @@
 // Remembers which home address a TV has now. Stores: id -> { address, owner }.
 // The id is a one-way value made from the TV's code, and owner is a hash, so neither code nor pasted text is here.
 import { createHash } from 'node:crypto';
+import { isHomeAddress } from '../home.js';
 
 const HEX = /^[0-9a-f]{64}$/;
 const KEEP_SECONDS = 60 * 24 * 60 * 60;
@@ -16,15 +17,6 @@ async function redis(...command) {
   const data = await response.json();
   if (!response.ok || data.error) throw new Error('Database error');
   return data.result;
-}
-
-/** Only addresses inside a home network, so the website can never be used to send people elsewhere. */
-export function isHomeAddress(address) {
-  const m = /^http:\/\/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{4})$/.exec(address);
-  if (!m) return false;
-  const [a, b, c, d, port] = m.slice(1).map(Number);
-  if (Math.max(a, b, c, d) > 255 || port < 8765 || port > 8775) return false;
-  return a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
 
 const reply = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });

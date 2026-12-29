@@ -8,10 +8,12 @@ PasteTV is a keyboard for Android TV and Google TV. It shows the links and text 
 
 ## What it does
 
-- **Paste:** paste a link on your phone or PC. It appears at the top of the TV keyboard, already selected.
-- **Type:** write on your phone and the text appears on the TV as you type, in any language your phone supports.
-- **Works in apps like YouTube:** they have their own on-screen keyboard, but what you type on your phone still appears live in their search.
 - **Remote:** arrows, OK, Back, Home, play and volume on your phone.
+- **Apps:** open YouTube or any other app on the TV with one tap.
+- **Type and search:** the bar on the remote writes in the TV's text box as you type, in any language your phone supports. It also shows and clears text that is already there.
+- **YouTube search:** results appear on the TV while you type. A new search replaces the old one.
+- **Speak:** tap the microphone and say it instead.
+- **Paste:** paste a link on your phone or PC. It appears at the top of the TV keyboard, already selected.
 - **Send to phone:** send the text in a TV text box to your phone and copy it there.
 - **Open on TV:** open a link on the TV without pasting it.
 - **Remote-friendly keys:** letters, symbols, and `https://`, `www.` and `.com` keys.
@@ -19,7 +21,7 @@ PasteTV is a keyboard for Android TV and Google TV. It shows the links and text 
 
 There is nothing to install on your phone or PC, and it works on iPhone and Android. There is no account, tracking or advertising.
 
-<img src="docs/phone.png" width="260" alt="The Paste tab on a phone"> <img src="docs/remote.png" width="260" alt="The Remote tab on a phone">
+<img src="docs/remote.png" width="260" alt="The Remote tab on a phone, with app buttons, arrows and a search bar"> <img src="docs/phone.png" width="260" alt="The Clipboard tab on a phone">
 
 ## Install
 
@@ -52,7 +54,9 @@ Your old keyboard stays installed. **Switch keyboard** on the PasteTV keyboard t
 
 ## Limits
 
-- Some apps, such as YouTube, draw their own on-screen keyboard. The PasteTV keyboard cannot appear there, but **Type** on your phone works once the app's search is open. These apps take only English letters, numbers and common symbols. For YouTube in other languages, use **Search YouTube for this**.
+- Some apps draw their own on-screen keyboard. The PasteTV keyboard cannot appear there, but the bar on the remote can send them English letters, numbers and common symbols once their search is open. YouTube takes every language.
+- App buttons and YouTube search need the "Open on TV" permission on the TV.
+- The microphone needs the [website](#optional-website), because browsers allow it only on HTTPS pages. Where the browser has no speech recognition, use the microphone on your phone's keyboard.
 - The remote cannot turn the TV on or off.
 - "Open on TV" needs an app on the TV that can open the link, such as a browser.
 - Without the [website](#optional-website), your browser remembers the TV by its address. If your router gives the TV a new address, scan the code again, or reserve an address for the TV in the router.
@@ -76,6 +80,7 @@ The APK on the Releases page uses this website. An APK you build yourself uses n
 - What you paste never passes through the website. It only opens the TV's own page on your home network.
 - The TV sends the website its current home address and a one-way id made from its code. The code itself is not sent. An entry is deleted after 60 days without an update.
 - Your browser keeps your list of TVs and their codes.
+- The microphone opens a small window of the website. Your browser turns the speech into text, usually on its maker's servers, and hands the words directly to the TV's page. The website does not receive or store them.
 
 To run your own on Vercel:
 

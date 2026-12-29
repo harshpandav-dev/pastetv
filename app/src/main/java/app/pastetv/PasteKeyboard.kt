@@ -128,12 +128,10 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
 
     override fun sendToPhone() {
         val ic = currentInputConnection ?: return
-        val type = currentInputEditorInfo?.inputType ?: 0
-        val variation = type and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION)
         val text = ic.getSelectedText(0)?.takeIf { it.isNotEmpty() }
             ?: ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = LONG }, 0)?.text
         val message = when {
-            variation in PASSWORDS -> R.string.kb_phone_password
+            isPassword() -> R.string.kb_phone_password
             text.isNullOrBlank() -> R.string.kb_phone_empty
             else -> {
                 hub.fromTv.add(text.toString(), false, "TV")
@@ -141,6 +139,11 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
             }
         }
         view?.say(getString(message))
+    }
+
+    private fun isPassword(): Boolean {
+        val type = currentInputEditorInfo?.inputType ?: 0
+        return type and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION) in PASSWORDS
     }
 
     override fun moveCursor(keyCode: Int) = sendDownUpKeyEvents(keyCode)
@@ -185,6 +188,29 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
         return true
     }
 
+    /** The text in the open box, or null when it is secret, very long or the app does not say. */
+    fun boxText(): String? {
+        if (isPassword()) return null
+        val all = currentInputConnection?.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = LONG }, 0)
+        return all?.takeIf { it.startOffset <= 0 }?.text?.toString()?.takeIf { it.length <= MAX_BOX }
+    }
+
+    /** Makes [text] the whole text of the open box, changing only the part that differs. */
+    fun replaceAll(field: Long, text: String): Boolean {
+        val ic = currentInputConnection
+        if (ic == null || field != hub.field) return false
+        val old = (if (hub.keysOnly) null else boxText()) ?: return liveType(field, text)
+        live = text
+        if (old == text) return true
+        val same = TextLogic.liveEdit(old, text, null).let { old.length - it.deleteBefore }
+        ic.beginBatchEdit()
+        ic.finishComposingText()
+        ic.setSelection(same, old.length)
+        ic.commitText(text.substring(same), 1)
+        ic.endBatchEdit()
+        return true
+    }
+
     fun remoteAction(action: String): Boolean {
         if (hub.field == null || currentInputConnection == null) return false
         if (action == "enter") enter() else clear()
@@ -203,6 +229,12 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
     }
 
     fun remoteKey(key: String): Boolean {
+        if (key == "delete") {
+            if (currentInputConnection == null) return false
+            if (hub.keysOnly) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) else backspace()
+            live = live.dropLast(1)
+            return true
+        }
         val code = REMOTE[key] ?: return false
         val v = view
         if (v != null && isInputViewShown) {
@@ -239,6 +271,7 @@ class PasteKeyboard : InputMethodService(), KeyboardView.Actions {
 
     private companion object {
         const val LONG = 100_000
+        const val MAX_BOX = 5_000
         val REMOTE = mapOf(
             "up" to KeyEvent.KEYCODE_DPAD_UP, "down" to KeyEvent.KEYCODE_DPAD_DOWN,
             "left" to KeyEvent.KEYCODE_DPAD_LEFT, "right" to KeyEvent.KEYCODE_DPAD_RIGHT,

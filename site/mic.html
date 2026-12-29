@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Speak - PasteTV</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<svg hidden><symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol></svg>
+<main class="listen">
+  <p id="state" class="hint" role="status">Tap to speak</p>
+  <h1 id="words" aria-live="polite"></h1>
+  <button id="start" class="main" aria-label="Speak"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg></button>
+  <select id="language" aria-label="Language"></select>
+  <button id="cancel" class="link">Cancel</button>
+  <p class="foot">Your browser turns speech into text and may use its maker's servers for this. PasteTV does not store it.</p>
+</main>
+<script src="/mic.js" type="module"></script>
+</body>
+</html>

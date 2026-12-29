@@ -16,12 +16,21 @@ interface Tv {
 
     /** Package name of the app on screen. */
     val app: String
+
+    /** What the open text box holds, or null when there is none or it is secret. */
+    val text: String?
+
+    /** Address of the PasteTV website, or empty. */
+    val site: String
     val keyboardChosen: Boolean
 
     fun changed()
 
     /** Returns false when [field] is no longer the open text box. */
     fun type(field: Long, text: String): Boolean
+
+    /** Like [type], but [text] replaces everything in the box. */
+    fun replace(field: Long, text: String): Boolean
     fun action(action: String): Boolean
 
     /** Presses a remote control key. Returns false when the TV cannot take it. */
@@ -29,7 +38,17 @@ interface Tv {
 
     /** Returns null on success, or an error code for the page. */
     fun openLink(url: String): String?
+
+    fun apps(): List<TvApp>
+
+    /** The app's picture for the phone, or null when there is no such app. */
+    fun picture(app: String): ByteArray?
+
+    /** Returns null on success, or an error code for the page. */
+    fun openApp(app: String): String?
 }
+
+class TvApp(val id: String, val name: String)
 
 /** The HTTP API used by the web page in assets/web. */
 class Api(
@@ -65,8 +84,20 @@ class Api(
 
         val device = pairing.deviceFor(r.headers["authorization"]?.removePrefix("Bearer "))
             ?: return error(401, "not_paired")
+        if (r.method == "GET" && r.path.startsWith(PICTURE)) {
+            return Response(200, "image/webp", tv.picture(r.path.removePrefix(PICTURE)) ?: return error(404, "not_found"))
+        }
         when (route) {
             "GET /api/state" -> return ok(state())
+            "GET /api/apps" -> {
+                val list = JSONArray()
+                tv.apps().forEach { list.put(JSONObject().put("id", it.id).put("name", it.name)) }
+                return ok(JSONObject().put("apps", list))
+            }
+            "POST /api/apps/open" -> {
+                tv.openApp(JSONObject(r.body).getString("id"))?.let { return error(409, it) }
+                return ok(JSONObject())
+            }
             "POST /api/clips" -> {
                 val body = JSONObject(r.body)
                 val text = body.getString("text")
@@ -85,7 +116,10 @@ class Api(
             }
             "POST /api/type" -> {
                 val body = JSONObject(r.body)
-                if (!tv.type(body.getLong("field"), body.getString("text"))) return error(409, "field_closed")
+                val field = body.getLong("field")
+                val text = body.getString("text")
+                val done = if (body.optBoolean("replace")) tv.replace(field, text) else tv.type(field, text)
+                if (!done) return error(409, "field_closed")
                 return ok(JSONObject())
             }
             "POST /api/action" -> {
@@ -124,6 +158,7 @@ class Api(
         fromTv.all().forEach { received.put(JSONObject().put("id", it.id).put("text", it.text)) }
         return JSONObject().put("fromTv", received).put("name", tv.name).put("field", tv.field ?: JSONObject.NULL)
             .put("keysOnly", tv.keysOnly).put("app", tv.app).put("keyboard", tv.keyboardChosen).put("clips", list)
+            .put("text", tv.text ?: JSONObject.NULL).put("site", tv.site)
     }
 
     private fun page(r: Request): Response {
@@ -139,7 +174,8 @@ class Api(
 
     companion object {
         val ACTIONS = setOf("enter", "clear")
-        val KEYS = setOf("up", "down", "left", "right", "ok", "back", "home", "volume_up", "volume_down", "mute", "play")
+        val KEYS = setOf("up", "down", "left", "right", "ok", "back", "home", "volume_up", "volume_down", "mute", "play", "delete")
+        private const val PICTURE = "/api/apps/picture/"
         private val PAGES = mapOf(
             "/" to ("index.html" to "text/html"),
             "/app.css" to ("app.css" to "text/css"),

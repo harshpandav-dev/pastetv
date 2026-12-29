@@ -11,8 +11,10 @@ Bug reports, translations and pull requests are welcome. For a large change, ope
 | `Hub.kt` | Joins the keyboard, setup screen and server |
 | `HttpServer.kt`, `Api.kt` | The local web server and its API |
 | `Pairing.kt`, `Clips.kt`, `TextLogic.kt` | Rules without Android classes, covered by unit tests |
+| `TvApps.kt` | The TV's apps and their pictures for the remote |
 | `Directory.kt` | Tells the optional website the TV's current home address |
 | `site` | The optional website. `app.css` must stay identical to the one in `assets/web` |
+| `site/mic.html`, `site/mic.js` | Listens for the remote, because browsers allow the microphone only on HTTPS |
 | `app/src/main/assets/web` | The page for phones and PCs: plain HTML, CSS and JavaScript, no build step |
 
 Android keeps the chosen keyboard running, so the server needs no background service.

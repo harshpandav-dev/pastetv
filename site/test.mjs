@@ -2,7 +2,8 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { startDatabase } from './dev.mjs';
-import { GET, POST, isHomeAddress } from './api/tv.js';
+import { GET, POST } from './api/tv.js';
+import { isHomeAddress } from './home.js';
 import { clean, idFor, scanned } from './app.js';
 
 let db;

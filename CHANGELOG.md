@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- One Remote screen for everything: app buttons, arrows, a search bar and a microphone, without changing tabs
+- App buttons open the TV's apps directly, and you choose which come first
+- The arrows stay above the phone's keyboard while you type
+- The bar shows the text that is already in a text box on the TV, so you can change or clear it from the phone
+- YouTube results follow your typing, and a new search replaces the old one in any language
+- Speak instead of typing (needs the website)
+- Paste and From TV are now one Clipboard tab
+- The TV keyboard no longer highlights two keys in some apps
+
 ## 0.2.0
 
 - Type from your phone in apps without a text box, such as YouTube

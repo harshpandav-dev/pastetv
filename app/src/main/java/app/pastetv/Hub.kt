@@ -56,7 +56,7 @@ class Hub(private val context: Context) : Tv {
         override fun get(key: String): String? = null
         override fun put(key: String, value: String?) = Unit
     })
-    val site: String = BuildConfig.SITE.trimEnd('/')
+    override val site: String = BuildConfig.SITE.trimEnd('/')
     private val directory = Directory(site, store).also { d -> d.latest = { "${pairing.code} ${address()}" } }
     private val api = Api(this, clips, fromTv, pairing) { file ->
         try {
@@ -130,6 +130,11 @@ class Hub(private val context: Context) : Tv {
 
     override fun type(field: Long, text: String) = onMain { keyboard?.liveType(field, text) } ?: false
 
+    override fun replace(field: Long, text: String) = onMain { keyboard?.replaceAll(field, text) } ?: false
+
+    override val text: String?
+        get() = if (this.field == null || keysOnly) null else onMain { keyboard?.boxText() }
+
     override fun action(action: String) = onMain { keyboard?.remoteAction(action) } ?: false
 
     override fun press(key: String) = onMain {
@@ -156,19 +161,31 @@ class Hub(private val context: Context) : Tv {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val target = appFor(intent)
         target?.let(intent::setPackage)
-        when {
-            target == null -> "no_app"
-            // Android silently ignores background launches without this permission.
-            Build.VERSION.SDK_INT >= 29 && !setupVisible && !Settings.canDrawOverlays(context) -> "needs_permission"
-            else -> try {
-                context.startActivity(intent)
-                null
-            } catch (e: ActivityNotFoundException) {
-                "no_app"
-            } catch (e: SecurityException) {
-                "no_app"
-            }
+        if (target == null) "no_app" else launch(intent)
+    }
+
+    private fun launch(intent: Intent): String? = when {
+        // Android silently ignores background launches without this permission.
+        Build.VERSION.SDK_INT >= 29 && !setupVisible && !Settings.canDrawOverlays(context) -> "needs_permission"
+        else -> try {
+            context.startActivity(intent)
+            null
+        } catch (e: ActivityNotFoundException) {
+            "no_app"
+        } catch (e: SecurityException) {
+            "no_app"
         }
+    }
+
+    private val tvApps = TvApps(context)
+
+    override fun apps() = tvApps.list()
+
+    override fun picture(app: String) = tvApps.picture(app)
+
+    override fun openApp(app: String): String? = onMain {
+        val intent = tvApps.intent(app)
+        if (intent == null) "no_app" else launch(intent)
     }
 
     /** The app that should open a link, or null when there is none. */

@@ -49,6 +49,8 @@ class KeyboardView(context: Context, private val actions: Actions) : LinearLayou
 
     init {
         orientation = HORIZONTAL
+        // Some apps give this window focus after all, which would highlight a second key.
+        descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         setBackgroundColor(context.getColor(R.color.panel))
         setPadding(dp(40), dp(14), dp(40), dp(24))
 
